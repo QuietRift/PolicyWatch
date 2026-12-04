@@ -10,7 +10,8 @@ enum ProfileTab: String, CaseIterable, Identifiable {
 }
 
 /// The same template for every official, laid out like the Lo-Fi wireframe.
-/// Compiled from records, never run by the official.
+/// Compiled from records, never run by the official. Real officials come from the
+/// bundled roster; the Phase 10 fixtures stay fictional.
 struct ProfileScreen: View {
     let official: Official
     @State private var tab = ProfileTab.record
@@ -66,7 +67,7 @@ struct ProfileScreen: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 14) {
-                LoFiPlaceholder(size: 84, circle: true, text: official.initials)
+                PortraitView(official: official, size: 84)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(official.name)
                         .font(.title2.bold())
@@ -83,10 +84,19 @@ struct ProfileScreen: View {
                         .foregroundStyle(LoFi.secondary)
                 }
             }
+            if let credit = official.photoCredit {
+                Text("Photo: " + credit)
+                    .font(.caption2)
+                    .foregroundStyle(LoFi.muted)
+            }
             Text("Compiled by Policy Watch from public records. Not run by, or affiliated "
-                 + "with, this official. Fictional demo profile.")
+                 + "with, this official." + (official.fromRoster ? "" : " Fictional demo profile."))
                 .font(.caption)
                 .foregroundStyle(LoFi.muted)
+            if let source = official.source {
+                Link("Official biography ›", destination: source)
+                    .font(.caption)
+            }
         }
     }
 
@@ -127,7 +137,10 @@ struct ProfileScreen: View {
     }
 
     @ViewBuilder private var votesTab: some View {
-        if official.chamber.castsRollCallVotes {
+        if official.fromRoster && official.votes.isEmpty && official.chamber.castsRollCallVotes {
+            LoFiNote("Roll-call votes aren't loaded yet. They come from the House Clerk and "
+                     + "the U.S. Senate in the next phase.")
+        } else if official.chamber.castsRollCallVotes {
             HStack(spacing: 10) {
                 LoFiStat(label: "Votes cast", value: ProfileMath.castText(official.votes))
                 LoFiStat(label: "Missed votes", value: ProfileMath.missedText(official.votes))
@@ -167,6 +180,15 @@ struct ProfileScreen: View {
     }
 
     @ViewBuilder private var moneyTab: some View {
+        if official.fromRoster {
+            LoFiNote("Campaign finance isn't loaded yet. Totals come from FEC filings "
+                     + "in a later phase.")
+        } else {
+            demoMoney
+        }
+    }
+
+    @ViewBuilder private var demoMoney: some View {
         HStack(spacing: 10) {
             LoFiStat(label: "Receipts", value: raisedText)
             LoFiStat(label: "Spending", value: MoneyMath.total(of: .spending, in: rows)?
@@ -222,10 +244,21 @@ struct ProfileScreen: View {
         }
     }
 
-    /// Always under the tabs, like the wireframe. Opens Funding.
+    /// Always under the tabs, like the wireframe. Opens Funding for the demo profiles.
     private var fundingSnapshot: some View {
         VStack(alignment: .leading, spacing: 8) {
             LoFiLabel("Funding snapshot")
+            if official.fromRoster {
+                LoFiNote("Not loaded yet. FEC totals arrive in a later phase.")
+            } else {
+                demoFundingLink
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private var demoFundingLink: some View {
+        Group {
             NavigationLink {
                 FundingScreen(person: official.money)
             } label: {
@@ -243,7 +276,6 @@ struct ProfileScreen: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(.top, 4)
     }
 
     private func toggleFollow() {

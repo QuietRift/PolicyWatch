@@ -39,7 +39,7 @@ struct RollCallVote: Identifiable, Hashable {
     let topic: Topic
 }
 
-/// Fictional officials only. No real person is represented.
+/// One profile. The fixtures below are fictional; real officials come from Roster.swift.
 struct Official: Identifiable, Hashable {
     let money: MoneyCandidate
     let chamber: Chamber
@@ -49,13 +49,23 @@ struct Official: Identifiable, Hashable {
     let upcoming: String
     let statements: [Statement]
     let votes: [RollCallVote]
+    /// Phase 15: filled from the real roster. The fictional fixtures leave them empty.
+    var photo: URL? = nil
+    var photoCredit: String? = nil
+    var source: URL? = nil
+    var sortName: String? = nil
+    var fromRoster = false
 
     var id: String { money.id }
     var name: String { money.name }
     var officeLine: String { chamber.rawValue + " · " + seat }
 
+    /// First and last initial. Skips quotes and nicknames in parentheses.
     var initials: String {
-        name.split(separator: " ").compactMap { word in word.first.map { String($0) } }.joined()
+        let words = name.split(separator: " ").filter { $0.first?.isLetter == true }
+        guard let first = words.first?.first else { return "" }
+        guard words.count > 1, let last = words.last?.first else { return String(first) }
+        return String(first) + String(last)
     }
 }
 

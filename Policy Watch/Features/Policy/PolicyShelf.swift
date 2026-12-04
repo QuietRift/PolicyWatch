@@ -79,7 +79,7 @@ struct SavedScreen: View {
 
     private var people: [Official] {
         let follows = ProfileFollows.decode(followData)
-        return Official.directory.filter { follows.contains($0.id) }
+        return Official.everyone.filter { follows.contains($0.id) }
     }
 
     var body: some View {
@@ -126,7 +126,7 @@ struct SavedScreen: View {
                 ProfileScreen(official: official)
             } label: {
                 LoFiCardRow(title: official.name, subtitle: official.officeLine) {
-                    LoFiPlaceholder(size: 40, circle: true, text: official.initials)
+                    PortraitView(official: official, size: 40)
                 } trailing: {
                     Image(systemName: "chevron.right")
                         .font(.caption)

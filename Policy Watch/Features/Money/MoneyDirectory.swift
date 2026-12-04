@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// The Politicians tab, laid out like the Lo-Fi wireframe.
+/// Real Congress and the President come from the bundled roster (Roster.swift).
 struct MoneyDirectory: View {
     @State private var query = ""
     @State private var chamber = ChamberFilter.all
@@ -8,22 +9,23 @@ struct MoneyDirectory: View {
 
     private var follows: ProfileFollows { ProfileFollows.decode(followData) }
 
-    private var term: String {
-        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// Without a roster file, the fictional fixtures fill the list so the tab still works.
+    private var source: [Official] {
+        Official.roster.isEmpty ? Official.directory : Official.roster
     }
 
     private var officials: [Official] {
-        Official.directory
-            .filter { official in
-                chamber.includes(official.chamber)
-                    && (term.isEmpty || [official.name, official.chamber.rawValue, official.seat]
-                        .contains { $0.localizedCaseInsensitiveContains(term) })
-            }
-            .sorted { $0.name < $1.name }
+        source.filter { official in
+            chamber.includes(official.chamber) && RosterRules.matches(official, query)
+        }
     }
 
     private var followed: [Official] {
-        officials.filter { follows.contains($0.id) }
+        Official.everyone.filter { follows.contains($0.id) && chamber.includes($0.chamber) }
+    }
+
+    private var term: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// State and local fixtures stay money-only until a later phase.
@@ -35,6 +37,12 @@ struct MoneyDirectory: View {
                 && (term.isEmpty || [person.name, person.office, person.place]
                     .contains { $0.localizedCaseInsensitiveContains(term) })
         }
+    }
+
+    private var listLabel: String {
+        Official.roster.isEmpty
+            ? "All members (A–Z) · fictional profiles"
+            : "All members (A–Z) · " + String(officials.count) + " shown"
     }
 
     var body: some View {
@@ -52,16 +60,20 @@ struct MoneyDirectory: View {
                 ForEach(followed) { official in
                     card(official)
                 }
-                LoFiLabel("All members (A–Z) · fictional profiles")
+                if Official.roster.isEmpty {
+                    LoFiNote("Roster file missing. Showing fictional profiles. "
+                             + "See Profile sources below.")
+                }
+                LoFiLabel(listLabel)
                     .padding(.top, 6)
-                VStack(spacing: 0) {
+                LazyVStack(spacing: 0) {
                     ForEach(officials) { official in
                         NavigationLink {
                             ProfileScreen(official: official)
                         } label: {
-                            LoFiListRow(title: official.name + " · " + official.chamber.rawValue,
+                            LoFiListRow(title: official.name + " · " + official.seat,
                                         showsChevron: true) {
-                                LoFiPlaceholder(size: 28, circle: true, text: official.initials)
+                                PortraitView(official: official, size: 32)
                             }
                         }
                         .buttonStyle(.plain)
@@ -87,12 +99,12 @@ struct MoneyDirectory: View {
                         }
                     }
                 }
-                NavigationLink {
-                    FederalSample()
-                } label: {
-                    Text("Federal source sample ›")
-                        .font(.footnote)
-                        .foregroundStyle(LoFi.secondary)
+                VStack(alignment: .leading, spacing: 8) {
+                    footerLink("Profile sources ›") { RosterSourceScreen() }
+                    if !Official.roster.isEmpty {
+                        footerLink("Demo profiles ›") { DemoProfilesScreen() }
+                    }
+                    footerLink("Federal source sample ›") { FederalSample() }
                 }
                 .padding(.top, 6)
             }
@@ -103,6 +115,17 @@ struct MoneyDirectory: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
+    private func footerLink<Destination: View>(
+        _ title: String,
+        @ViewBuilder destination: () -> Destination
+    ) -> some View {
+        NavigationLink(destination: destination()) {
+            Text(title)
+                .font(.footnote)
+                .foregroundStyle(LoFi.secondary)
+        }
+    }
+
     /// A followed person: photo, name, office and a follow toggle.
     private func card(_ official: Official) -> some View {
         HStack(spacing: 12) {
@@ -110,7 +133,7 @@ struct MoneyDirectory: View {
                 ProfileScreen(official: official)
             } label: {
                 HStack(spacing: 12) {
-                    LoFiPlaceholder(size: 44, circle: true, text: official.initials)
+                    PortraitView(official: official, size: 44)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(official.name)
                             .font(.subheadline.weight(.semibold))
