@@ -15,11 +15,11 @@ struct ContentView: View {
             }
             .tabItem { Label("Politicians", systemImage: "building.columns") }
             NavigationStack {
-                PolicyShelf(shelf: .explore)
+                ExploreScreen()
             }
             .tabItem { Label("Explore", systemImage: "magnifyingglass") }
             NavigationStack {
-                PolicyShelf(shelf: .saved)
+                SavedScreen()
             }
             .tabItem { Label("Saved", systemImage: "bookmark") }
             NavigationStack {

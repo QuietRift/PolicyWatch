@@ -1,8 +1,10 @@
 import SwiftUI
 
+/// Home, laid out like the Lo-Fi wireframe: greeting, search, watchlist, most searched.
 struct HomeScreen: View {
     @EnvironmentObject var feed: Feed
     @EnvironmentObject var library: Library
+    @State private var level = BillLevel.federal
 
     private var followed: [Policy] { library.items(on: .watch) }
 
@@ -11,103 +13,27 @@ struct HomeScreen: View {
     }
 
     var body: some View {
-        List {
-            Section {
-                            if watchlist.isEmpty {
-                                Text("Follow a policy to see its next action here.")
-                                    .foregroundStyle(Palette.slate)
-                            }
-                            ForEach(watchlist) { item in
-                                NavigationLink {
-                                    PolicyDetail(item: item)
-                                } label: {
-                                    PolicyRow(item: item)
-                                }
-                            }
-                        } header: {
-                            HStack {
-                                Text("Your watchlist")
-                                Spacer()
-                                if Watchlist.showsSeeAll(followed.count) {
-                                    NavigationLink("See all " + String(followed.count)) {
-                                        PolicyShelf(shelf: .watch)
-                                    }
-                                    .font(.subheadline.weight(.semibold))
-                                    .textCase(nil)
-                                    .accessibilityHint("Opens your full watchlist")
-                                }
-                            }
-                        }
-
-            Section {
-                ForEach(BillLevel.allCases) { level in
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(level.rawValue)
-                            .font(.subheadline.weight(.semibold))
-                            .accessibilityAddTraits(.isHeader)
-                        ScrollView(.horizontal) {
-                            HStack(alignment: .top, spacing: 12) {
-                                ForEach(Trending.ranked(level)) { bill in
-                                    NavigationLink(value: bill) {
-                                        TrendingCard(bill: bill)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                            .padding(.vertical, 2)
-                        }
-                        .scrollIndicators(.hidden)
-                    }
-                    .padding(.vertical, 4)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                header
+                NavigationLink {
+                    ExploreScreen(isRoot: false)
+                } label: {
+                    LoFiSearchPill(prompt: "Search bills, politicians, cities")
                 }
-            } header: {
-                Text("Most searched bills")
-            } footer: {
-                Text("Demo ranking with fictional bills. Not real search data.")
+                .buttonStyle(.plain)
+                watchlistSection
+                trendingSection
+                feedStatus
             }
-            Section {
-                if let checked = feed.checked {
-                    Text("Last checked " + checked.formatted(date: .abbreviated, time: .shortened)
-                         + ". A newer action may be available.")
-                        .font(.footnote)
-                        .foregroundStyle(Palette.slate)
-                }
-                if let problem = feed.problem {
-                    Text(problem)
-                }
-                Button(refreshLabel) {
-                    Task { await feed.refresh() }
-                }
-                .disabled(feed.loading)
-                if feed.items.isEmpty && !feed.loading {
-                    Text("No federal publications loaded yet.")
-                }
-                ForEach(feed.items) { item in
-                    NavigationLink {
-                        PolicyDetail(item: item)
-                    } label: {
-                        PolicyRow(item: item)
-                    }
-                }
-            } header: {
-                Text("Federal Register · recent publications")
-            } footer: {
-                Text("Source: Federal Register API. The check time is shown separately from "
-                     + "each publication date.")
-            }
-            Section("Sample records · fictional city") {
-                ForEach(Policy.samples) { item in
-                    NavigationLink {
-                        PolicyDetail(item: item)
-                    } label: {
-                        PolicyRow(item: item)
-                    }
-                }
-            }
+            .loFiScreen()
         }
-        .scrollContentBackground(.hidden)
-        .background(Palette.paper)
-        .navigationTitle("Your briefing")
+        .background(LoFi.background)
+        .navigationTitle("Home")
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationDestination(for: Policy.self) { item in
+            PolicyDetail(item: item)
+        }
         .navigationDestination(for: TrendingBill.self) { bill in
             PolicyDetail(item: bill.policy)
         }
@@ -117,53 +43,128 @@ struct HomeScreen: View {
         }
     }
 
+    private var header: some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(LoFiMath.greeting(hour: Calendar.current.component(.hour, from: .now)))
+                    .font(.footnote)
+                    .foregroundStyle(LoFi.secondary)
+                LoFiTitle("Policy Watch")
+            }
+            Spacer()
+            LoFiPlaceholder(size: 36, circle: true)
+        }
+        .padding(.top, 8)
+    }
+
+    private var watchlistSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LoFiHeader(title: "Your watchlist") {
+                if Watchlist.showsSeeAll(followed.count) {
+                    NavigationLink("See all ›") {
+                        PolicyShelf(shelf: .watch)
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(LoFi.secondary)
+                    .accessibilityLabel("See all " + String(followed.count))
+                    .accessibilityHint("Opens your full watchlist")
+                }
+            }
+            if watchlist.isEmpty {
+                LoFiNote("Follow a policy to see its next action here.")
+            }
+            ForEach(watchlist) { item in
+                NavigationLink(value: item) {
+                    PolicyRow(item: item)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var trendingSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LoFiHeader("Most searched bills")
+            LoFiChipPicker(options: BillLevel.allCases, selection: $level) { $0.rawValue }
+            VStack(spacing: 0) {
+                ForEach(Array(Trending.ranked(level).enumerated()), id: \.element.id) { index, bill in
+                    NavigationLink(value: bill) {
+                        LoFiListRow(String(index + 1) + ". " + bill.policy.headline,
+                                    showsChevron: true)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Text("Demo ranking with fictional bills. Not real search data.")
+                .font(.caption)
+                .foregroundStyle(LoFi.muted)
+        }
+    }
+
+    /// Kept small at the bottom: when records were checked, and a way to retry.
+    private var feedStatus: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let checked = feed.checked {
+                Text("Records last checked "
+                     + checked.formatted(date: .abbreviated, time: .shortened) + ".")
+            }
+            if let problem = feed.problem {
+                Text(problem)
+            }
+            Button(refreshLabel) {
+                Task { await feed.refresh() }
+            }
+            .disabled(feed.loading)
+        }
+        .font(.caption)
+        .foregroundStyle(LoFi.muted)
+        .padding(.top, 4)
+    }
+
     private var refreshLabel: String {
         if feed.loading { return "Checking…" }
         return feed.problem == nil ? "Refresh records" : "Try again"
     }
 }
 
-/// One card in a "Most searched" row.
-struct TrendingCard: View {
-    let bill: TrendingBill
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(bill.policy.headline)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-
-            Spacer(minLength: 0)
-            StageBadge(label: bill.policy.stage.rawValue, stage: bill.policy.stage)
-            Text(bill.searches.formatted() + " searches · demo")
-                .font(.caption)
-                .foregroundStyle(Palette.slate)
-        }
-        .padding(12)
-        .frame(width: 200, alignment: .leading)
-        .frame(minHeight: 140, alignment: .topLeading)
-        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 12))
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens the bill")
-    }
-}
-
-/// One record in a list: place, title and status.
+/// One record as a wireframe card: icon, short name, place, and the colored status badge.
 struct PolicyRow: View {
     let item: Policy
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(item.isSample ? "Sample · " + item.place : item.place)
-                .font(.footnote)
-                .foregroundStyle(Palette.slate)
-            Text(item.headline)
-                .font(.headline)
-                .lineLimit(2)
-            StageBadge(label: item.stageLabel, stage: item.stage)
+        HStack(spacing: 12) {
+            LoFiPlaceholder(size: 36)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(item.headline)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(LoFi.ink)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                HStack(spacing: 6) {
+                    Text(item.isSample ? LoFiMath.level(of: item) + " · Sample"
+                                       : LoFiMath.level(of: item))
+                        .font(.caption)
+                        .foregroundStyle(LoFi.secondary)
+                        .lineLimit(1)
+                    StageBadge(label: item.stage.rawValue, stage: item.stage)
+                }
+            }
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right")
+                .font(.caption)
+                .foregroundStyle(LoFi.muted)
         }
-        .padding(.vertical, 4)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .loFiCard()
         .accessibilityElement(children: .combine)
     }
+}
+
+#Preview {
+    NavigationStack {
+        HomeScreen()
+    }
+    .environmentObject(Feed())
+    .environmentObject(Library())
 }
