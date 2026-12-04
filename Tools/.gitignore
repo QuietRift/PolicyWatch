@@ -2,4 +2,5 @@
 snapshots/
 sample-*.json
 cities-*.json
+roster-*.json
 .env
