@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Home, laid out like the Lo-Fi wireframe: greeting, search, watchlist, most searched.
+/// The Dashboard tab (the file keeps its Phase 14 name): greeting, profile avatar, search,
+/// watchlist and the bills row. Phase 21 removed the app name and the Profile tab.
 struct HomeScreen: View {
     @EnvironmentObject var feed: Feed
     @EnvironmentObject var library: Library
@@ -9,7 +10,8 @@ struct HomeScreen: View {
     private var followed: [Policy] { library.items(on: .watch) }
 
     private var watchlist: [Policy] {
-        Watchlist.preview(followed: followed, current: feed.items + Policy.samples)
+        Watchlist.preview(followed: followed,
+                          current: feed.items + Policy.federal + Policy.state + Policy.samples)
     }
 
     var body: some View {
@@ -29,7 +31,7 @@ struct HomeScreen: View {
             .loFiScreen()
         }
         .background(LoFi.background)
-        .navigationTitle("Home")
+        .navigationTitle("Dashboard")
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: Policy.self) { item in
             PolicyDetail(item: item)
@@ -43,16 +45,19 @@ struct HomeScreen: View {
         }
     }
 
+    /// The greeting is the screen title. The avatar opens Profile.
     private var header: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(LoFiMath.greeting(hour: Calendar.current.component(.hour, from: .now)))
-                    .font(.footnote)
-                    .foregroundStyle(LoFi.secondary)
-                LoFiTitle("Policy Watch")
-            }
+        HStack(alignment: .center) {
+            LoFiTitle(LoFiMath.greeting(hour: Calendar.current.component(.hour, from: .now)))
             Spacer()
-            LoFiPlaceholder(size: 36, circle: true)
+            NavigationLink {
+                Preferences()
+            } label: {
+                ProfileAvatar()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Profile")
+            .accessibilityHint("Opens your profile, reminders and workspace")
         }
         .padding(.top, 8)
     }
@@ -82,20 +87,58 @@ struct HomeScreen: View {
         }
     }
 
+    /// Phase 19 and 20: Federal and State show real bills by latest action. There are no
+    /// real search counts, so real bills are never shown as "most searched".
+    private var realBills: [Policy] {
+        switch level {
+        case .federal: Policy.federal
+        case .state: Policy.state
+        case .local: []
+        }
+    }
+
+    private var showsReal: Bool { !realBills.isEmpty }
+
+    private var realHeading: String {
+        level == .federal ? "Latest action in Congress"
+            : "Latest action in the " + (Policy.state.first?.legislature ?? "legislature")
+    }
+
     private var trendingSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            LoFiHeader("Most searched bills")
+            LoFiHeader(showsReal ? realHeading : "Most searched bills")
             LoFiChipPicker(options: BillLevel.allCases, selection: $level) { $0.rawValue }
             VStack(spacing: 0) {
-                ForEach(Array(Trending.ranked(level).enumerated()), id: \.element.id) { index, bill in
-                    NavigationLink(value: bill) {
-                        LoFiListRow(String(index + 1) + ". " + bill.policy.headline,
-                                    showsChevron: true)
+                if showsReal {
+                    ForEach(realBills.prefix(5)) { item in
+                        NavigationLink(value: item) {
+                            LoFiListRow(item.headline, showsChevron: true)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                } else {
+                    ForEach(Array(Trending.ranked(level).enumerated()), id: \.element.id) { index, bill in
+                        NavigationLink(value: bill) {
+                            LoFiListRow(String(index + 1) + ". " + bill.policy.headline,
+                                        showsChevron: true)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
-            Text("Demo ranking with fictional bills. Not real search data.")
+            NavigationLink {
+                BillsScreen(isRoot: false, level: level)
+            } label: {
+                Text("See all " + level.rawValue + " bills ›")
+                    .font(.subheadline)
+                    .foregroundStyle(LoFi.secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the full bill list")
+            Text(showsReal
+                 ? "Real bills, newest action first. Search counts aren't collected, so this "
+                     + "isn't a popularity ranking."
+                 : "Demo ranking with fictional bills. Not real search data.")
                 .font(.caption)
                 .foregroundStyle(LoFi.muted)
         }
@@ -124,6 +167,22 @@ struct HomeScreen: View {
     private var refreshLabel: String {
         if feed.loading { return "Checking…" }
         return feed.problem == nil ? "Refresh records" : "Try again"
+    }
+}
+
+/// The circle at the top right of Dashboard. A person glyph shows it can be tapped.
+struct ProfileAvatar: View {
+    var size: CGFloat = 40
+
+    var body: some View {
+        ZStack {
+            LoFiPlaceholder(size: size, circle: true)
+            Image(systemName: "person.fill")
+                .font(.system(size: size * 0.42))
+                .foregroundStyle(LoFi.secondary)
+        }
+        .frame(width: 44, height: 44)
+        .contentShape(Circle())
     }
 }
 

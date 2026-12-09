@@ -16,6 +16,7 @@ struct RosterSnapshot: Codable {
         !members.isEmpty
             && Set(members.map(\.id)).count == members.count
             && count(.senate) <= 100 && count(.house) <= 441 && count(.president) <= 1
+            && count(.cabinet) <= 25
             && members.allSatisfy { !$0.name.isEmpty && $0.sourceURL != nil }
     }
 }
@@ -35,11 +36,17 @@ struct RosterMember: Codable, Identifiable, Hashable {
     let photo: String?
     let photoCredit: String?
     let source: String
+    /// Order of succession. Only the President and the Cabinet have one.
+    var rank: Int? = nil
 
     var seat: String {
         switch chamber {
         case .president:
             return "United States"
+        case .cabinet:
+            return role
+        case .stateSenate, .stateHouse:
+            return state
         case .senate:
             return state
         case .house:
@@ -49,17 +56,15 @@ struct RosterMember: Codable, Identifiable, Hashable {
         }
     }
 
-    /// Only HTTPS portraits from Congress.gov or the White House are loaded.
-    var photoURL: URL? {
-        RosterRules.official(photo, hosts: ["www.congress.gov", "www.whitehouse.gov"])
-    }
+    /// Only HTTPS portraits from a .gov site are loaded (Congress.gov, whitehouse.gov,
+    /// a department's own site).
+    var photoURL: URL? { RosterRules.gov(photo) }
 
-    var sourceURL: URL? {
-        RosterRules.official(source, hosts: ["bioguide.congress.gov", "www.whitehouse.gov"])
-    }
+    var sourceURL: URL? { RosterRules.gov(source) }
 
     var termText: String {
-        RosterRules.longDate(termEnds).map { "Term ends " + $0 } ?? "Term end not listed"
+        if let day = RosterRules.longDate(termEnds) { return "Term ends " + day }
+        return chamber == .cabinet ? "Serves at the President's pleasure" : "Term end not listed"
     }
 
     /// The same profile template as the fictional fixtures. Statements, votes and
@@ -80,7 +85,8 @@ struct RosterMember: Codable, Identifiable, Hashable {
             photoCredit: photoURL == nil ? nil : photoCredit,
             source: sourceURL,
             sortName: sortName,
-            fromRoster: true
+            fromRoster: true,
+            rank: rank
         )
     }
 }
@@ -90,6 +96,15 @@ enum RosterRules {
     static func official(_ text: String?, hosts: Set<String>) -> URL? {
         guard let text, let url = URL(string: text), url.scheme == "https",
               let host = url.host(), hosts.contains(host) else {
+            return nil
+        }
+        return url
+    }
+
+    /// Any HTTPS link to a .gov site.
+    static func gov(_ text: String?) -> URL? {
+        guard let text, let url = URL(string: text), url.scheme == "https",
+              let host = url.host(), host.hasSuffix(".gov") else {
             return nil
         }
         return url
@@ -110,13 +125,44 @@ enum RosterRules {
         return output.string(from: date)
     }
 
-    /// The President first, then everyone by last name.
+    /// Top down: the President, the Cabinet in order of succession, the Senate, then the
+    /// House. Inside Congress, by last name.
     static func sorted(_ officials: [Official]) -> [Official] {
         officials.sorted { left, right in
-            let a = left.chamber == .president ? 0 : 1
-            let b = right.chamber == .president ? 0 : 1
+            let a = (tier(left.chamber), left.rank ?? Int.max)
+            let b = (tier(right.chamber), right.rank ?? Int.max)
             if a != b { return a < b }
             return (left.sortName ?? left.name) < (right.sortName ?? right.name)
+        }
+    }
+
+    static func tier(_ chamber: Chamber) -> Int {
+        switch chamber {
+        case .president: 0
+        case .cabinet: 1
+        case .senate: 2
+        case .house: 3
+        case .stateSenate: 4
+        case .stateHouse: 5
+        }
+    }
+
+    /// The few people a group shows on the All tab. The executive keeps the order of
+    /// succession; Senate and House put people you follow first.
+    static func preview(_ officials: [Official], follows: ProfileFollows, pinFollowed: Bool,
+                        limit: Int = 3) -> [Official] {
+        guard pinFollowed else { return Array(officials.prefix(limit)) }
+        let pinned = officials.filter { follows.contains($0.id) }
+        let rest = officials.filter { !follows.contains($0.id) }
+        return Array((pinned + rest).prefix(limit))
+    }
+
+    /// "Democratic Party" reads Democrat next to a name. Blank stays blank.
+    static func partyLabel(_ party: String) -> String {
+        switch party {
+        case "Democratic Party", "Democratic": "Democrat"
+        case "Republican Party", "Republican": "Republican"
+        default: party
         }
     }
 
@@ -171,10 +217,46 @@ struct Roster {
     }
 }
 
+/// The chips on the Politicians tab, top down.
+enum PoliticianGroup: String, CaseIterable, Identifiable {
+    case all = "All"
+    case executive = "Executive"
+    case senate = "Senate"
+    case house = "House"
+    case local = "State & local"
+
+    var id: Self { self }
+
+    /// The groups the All tab shows, top down. State and local comes last.
+    static let sections: [PoliticianGroup] = [.executive, .senate, .house, .local]
+
+    var title: String {
+        switch self {
+        case .all: "Everyone"
+        case .executive: "President and Cabinet"
+        case .senate: "U.S. Senate"
+        case .house: "U.S. House"
+        case .local: StateBook.all.first.map { $0.file.jurisdiction + " Legislature" }
+            ?? "State and local"
+        }
+    }
+
+    func includes(_ chamber: Chamber) -> Bool {
+        switch self {
+        case .all: true
+        case .executive: chamber == .president || chamber == .cabinet
+        case .senate: chamber == .senate
+        case .house: chamber == .house
+        case .local: chamber.isState
+        }
+    }
+}
+
 extension Official {
-    /// Real Congress and the President, built once from the bundled roster.
+    /// Real Congress, the President and the Cabinet, built once from the bundled roster.
     static let roster: [Official] = Roster.current?.officials ?? []
 
-    /// Everyone a follow can point to: the real roster, then the fictional fixtures.
-    static var everyone: [Official] { roster + directory }
+    /// Everyone a follow can point to: the real roster, state legislators, then the
+    /// fictional fixtures.
+    static var everyone: [Official] { roster + state + directory }
 }

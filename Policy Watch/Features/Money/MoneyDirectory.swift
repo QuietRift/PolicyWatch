@@ -1,37 +1,44 @@
 import SwiftUI
 
-/// The Politicians tab, laid out like the Lo-Fi wireframe.
-/// Real Congress and the President come from the bundled roster (Roster.swift).
+/// The Politicians tab, top down: President and Cabinet, Senate, House, then the state
+/// legislature. On All, each group shows three bigger cards and a See all button.
+/// Real people come from the bundled roster (Roster.swift) and state files (StateRecord.swift).
 struct MoneyDirectory: View {
     @State private var query = ""
-    @State private var chamber = ChamberFilter.all
+    @State private var group = PoliticianGroup.all
     @AppStorage("profile.follows.v1") private var followData = Data()
 
     private var follows: ProfileFollows { ProfileFollows.decode(followData) }
 
     /// Without a roster file, the fictional fixtures fill the list so the tab still works.
     private var source: [Official] {
-        Official.roster.isEmpty ? Official.directory : Official.roster
+        (Official.roster.isEmpty ? RosterRules.sorted(Official.directory) : Official.roster)
+            + Official.state
     }
 
-    private var officials: [Official] {
-        source.filter { official in
-            chamber.includes(official.chamber) && RosterRules.matches(official, query)
-        }
+    /// Phase 20: real state legislators replace the fictional state and local samples.
+    private var hasStateData: Bool { !Official.state.isEmpty }
+
+    private var searching: Bool {
+        !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func members(of group: PoliticianGroup) -> [Official] {
+        source.filter { group.includes($0.chamber) }
+    }
+
+    private var results: [Official] {
+        source.filter { group.includes($0.chamber) && RosterRules.matches($0, query) }
     }
 
     private var followed: [Official] {
-        Official.everyone.filter { follows.contains($0.id) && chamber.includes($0.chamber) }
+        Official.everyone.filter { follows.contains($0.id) }
     }
 
-    private var term: String {
-        query.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    /// State and local fixtures stay money-only until a later phase.
+    /// State and local fixtures, shown only when no state file is in the app.
     private var moneyOnly: [MoneyCandidate] {
-        guard chamber == .all else { return [] }
         let federal = Set(Official.directory.map(\.id))
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return MoneyCandidate.directory.filter { person in
             !federal.contains(person.id)
                 && (term.isEmpty || [person.name, person.office, person.place]
@@ -39,65 +46,23 @@ struct MoneyDirectory: View {
         }
     }
 
-    private var listLabel: String {
-        Official.roster.isEmpty
-            ? "All members (A–Z) · fictional profiles"
-            : "All members (A–Z) · " + String(officials.count) + " shown"
-    }
-
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 12) {
                 LoFiTitle("Politicians")
                     .padding(.top, 8)
-                LoFiSearchField(prompt: "Search by name, state or district", text: $query)
-                LoFiChipPicker(options: ChamberFilter.allCases, selection: $chamber) { $0.rawValue }
-                LoFiLabel("Following")
-                    .padding(.top, 6)
-                if followed.isEmpty {
-                    LoFiNote("Open a profile and tap Follow to keep that person here.")
-                }
-                ForEach(followed) { official in
-                    card(official)
-                }
+                LoFiSearchField(prompt: "Search by name, state, district or office", text: $query)
+                LoFiChipPicker(options: PoliticianGroup.allCases, selection: $group) { $0.rawValue }
                 if Official.roster.isEmpty {
                     LoFiNote("Roster file missing. Showing fictional profiles. "
                              + "See Profile sources below.")
                 }
-                LoFiLabel(listLabel)
-                    .padding(.top, 6)
-                LazyVStack(spacing: 0) {
-                    ForEach(officials) { official in
-                        NavigationLink {
-                            ProfileScreen(official: official)
-                        } label: {
-                            LoFiListRow(title: official.name + " · " + official.seat,
-                                        showsChevron: true) {
-                                PortraitView(official: official, size: 32)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                if officials.isEmpty {
-                    LoFiNote("No matching profiles.")
-                }
-                if !moneyOnly.isEmpty {
-                    LoFiLabel("State and local · Follow the Money only")
-                        .padding(.top, 6)
-                    VStack(spacing: 0) {
-                        ForEach(moneyOnly) { person in
-                            NavigationLink {
-                                MoneyOnlyProfile(person: person)
-                            } label: {
-                                LoFiListRow(title: person.name + " · " + person.office,
-                                            showsChevron: true) {
-                                    LoFiPlaceholder(size: 28, circle: true)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
+                if group == .local && !hasStateData {
+                    localList
+                } else if searching || group != .all {
+                    fullList
+                } else {
+                    overview
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     footerLink("Profile sources ›") { RosterSourceScreen() }
@@ -106,13 +71,104 @@ struct MoneyDirectory: View {
                     }
                     footerLink("Federal source sample ›") { FederalSample() }
                 }
-                .padding(.top, 6)
+                .padding(.top, 10)
             }
             .loFiScreen()
         }
         .background(LoFi.background)
         .navigationTitle("Politicians")
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    /// The All tab: following, then three people per group, top down.
+    @ViewBuilder private var overview: some View {
+        if !followed.isEmpty {
+            LoFiLabel("Following")
+                .padding(.top, 6)
+            ForEach(followed) { official in
+                PoliticianCard(official: official)
+            }
+        }
+        ForEach(PoliticianGroup.sections.filter { $0 != .local || hasStateData }) { section in
+            let everyone = members(of: section)
+            GroupHeader(title: section.title, count: everyone.count) {
+                group = section
+            }
+            if everyone.isEmpty {
+                LoFiNote("No one loaded for this group yet.")
+            }
+            ForEach(RosterRules.preview(everyone, follows: follows,
+                                        pinFollowed: section != .executive)) { official in
+                PoliticianCard(official: official)
+            }
+        }
+        if !hasStateData {
+            GroupHeader(title: PoliticianGroup.local.title, count: moneyOnly.count) {
+                group = .local
+            }
+            ForEach(moneyOnly.prefix(3)) { person in
+                localCard(person)
+            }
+            LoFiNote("State and local people are fictional samples until state data arrives.")
+        }
+    }
+
+    /// One group, or search results, as compact rows.
+    @ViewBuilder private var fullList: some View {
+        LoFiLabel((searching ? "Results" : group.title) + " · " + String(results.count))
+            .padding(.top, 6)
+        LazyVStack(spacing: 0) {
+            ForEach(results) { official in
+                NavigationLink {
+                    ProfileScreen(official: official)
+                } label: {
+                    OfficialRow(official: official)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        if results.isEmpty {
+            LoFiNote("No matching profiles.")
+        }
+    }
+
+    @ViewBuilder private var localList: some View {
+        LoFiLabel("State and local · Follow the Money only")
+            .padding(.top, 6)
+        ForEach(moneyOnly) { person in
+            localCard(person)
+        }
+        if moneyOnly.isEmpty {
+            LoFiNote("No matching profiles.")
+        }
+        LoFiNote("State and local people are fictional samples until state data arrives.")
+    }
+
+    private func localCard(_ person: MoneyCandidate) -> some View {
+        NavigationLink {
+            MoneyOnlyProfile(person: person)
+        } label: {
+            HStack(spacing: 14) {
+                LoFiPlaceholder(size: 64, circle: true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(person.name)
+                        .font(.headline)
+                        .foregroundStyle(LoFi.ink)
+                    Text(person.office + " · " + person.place)
+                        .font(.footnote)
+                        .foregroundStyle(LoFi.secondary)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(LoFi.muted)
+                    .accessibilityHidden(true)
+            }
+            .padding(14)
+            .loFiCard()
+            .accessibilityElement(children: .combine)
+        }
+        .buttonStyle(.plain)
     }
 
     private func footerLink<Destination: View>(
@@ -124,52 +180,6 @@ struct MoneyDirectory: View {
                 .font(.footnote)
                 .foregroundStyle(LoFi.secondary)
         }
-    }
-
-    /// A followed person: photo, name, office and a follow toggle.
-    private func card(_ official: Official) -> some View {
-        HStack(spacing: 12) {
-            NavigationLink {
-                ProfileScreen(official: official)
-            } label: {
-                HStack(spacing: 12) {
-                    PortraitView(official: official, size: 44)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(official.name)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(LoFi.ink)
-                        Text(official.officeLine)
-                            .font(.caption)
-                            .foregroundStyle(LoFi.secondary)
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 8)
-                }
-                .contentShape(Rectangle())
-                .accessibilityElement(children: .combine)
-            }
-            .buttonStyle(.plain)
-            Button {
-                toggle(official.id)
-            } label: {
-                Image(systemName: follows.contains(official.id) ? "checkmark" : "plus")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(LoFi.ink)
-                    .frame(width: 36, height: 28)
-                    .loFiCard(fill: LoFi.fill, radius: 14)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel((follows.contains(official.id) ? "Unfollow " : "Follow ")
-                                + official.name)
-        }
-        .padding(12)
-        .loFiCard()
-    }
-
-    private func toggle(_ id: String) {
-        var updated = follows
-        updated.toggle(id)
-        followData = updated.encoded()
     }
 }
 

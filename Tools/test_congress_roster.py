@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from congress_roster import build, flip, member, normalize, president, term_end
+from congress_roster import build, cabinet, flip, member, normalize, president, term_end
 
 
 def item(bioguide, name, chamber, state, district=None, party="Democratic", photo=True):
@@ -72,8 +72,7 @@ class RosterTests(unittest.TestCase):
     def test_president_must_be_reviewed(self):
         with TemporaryDirectory() as root:
             path = Path(root) / "president.json"
-            data = json.loads((Path(__file__).parent / "president.json").read_text())
-            data.update(reviewedBy="", reviewedOn="")
+            data = dict(json.loads((Path(__file__).parent / "president.json").read_text()), reviewedBy="", reviewedOn="")
             path.write_text(json.dumps(data))
             with self.assertRaises(ValueError):
                 president(path)
@@ -83,6 +82,35 @@ class RosterTests(unittest.TestCase):
             row = president(path)
             self.assertEqual(row["chamber"], "President")
             self.assertIsNone(row["photo"])
+
+    def test_cabinet_is_reviewed_and_in_succession_order(self):
+        with TemporaryDirectory() as root:
+            path = Path(root) / "cabinet.json"
+            data = json.loads((Path(__file__).parent / "cabinet.json").read_text())
+            data.update(reviewedBy="", reviewedOn="")
+            path.write_text(json.dumps(data))
+            with self.assertRaises(ValueError):
+                cabinet(path)
+            data.update(reviewedBy="Kevin", reviewedOn="2026-12-04")
+            data["members"].reverse()
+            data["members"][0]["photo"] = "https://example.com/x.jpg"
+            path.write_text(json.dumps(data))
+            rows = cabinet(path)
+            self.assertEqual(rows[0]["id"], "CAB-VP")
+            self.assertEqual([row["rank"] for row in rows], sorted(row["rank"] for row in rows))
+            self.assertTrue(all(row["chamber"] == "Cabinet" for row in rows))
+            self.assertTrue(all(row["photo"] is None or row["photo"].startswith("https://")
+                                for row in rows))
+            data["members"][1]["rank"] = data["members"][0]["rank"]
+            path.write_text(json.dumps(data))
+            with self.assertRaises(ValueError):
+                cabinet(path)
+
+    def test_executive_comes_first(self):
+        chief = dict(id="PRES-47", sortName="Z", chamber="President")
+        deputy = dict(id="CAB-VP", sortName="Y", chamber="Cabinet")
+        roster = normalize([SENATOR, REP], CLASSES, 119, chief, "t", [deputy])
+        self.assertEqual([row["id"] for row in roster["members"]][:2], ["PRES-47", "CAB-VP"])
 
     def test_rate_limit_preserves_roster(self):
         with TemporaryDirectory() as root, patch.dict(os.environ, CONGRESS_API_KEY="test"):

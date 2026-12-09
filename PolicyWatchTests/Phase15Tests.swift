@@ -39,7 +39,7 @@ struct Phase15Tests {
     @Test func sampleRosterLoadsAndSortsPresidentFirst() throws {
         let officials = try Self.roster().officials
         #expect(officials.map(\.id) == ["PRES-47", "A000001", "B000002", "C000003"])
-        #expect(officials.allSatisfy(\.fromRoster))
+        #expect(officials.allSatisfy { $0.fromRoster })
         #expect(officials.allSatisfy { $0.statements.isEmpty && $0.votes.isEmpty })
     }
 

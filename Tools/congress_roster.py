@@ -49,6 +49,18 @@ def https_url(text, hosts):
     return text if parsed.scheme == "https" and parsed.hostname in hosts else None
 
 
+def gov_url(text):
+    """Keeps only HTTPS links to a .gov site, such as whitehouse.gov or state.gov."""
+    parsed = urlparse(text or "")
+    host = parsed.hostname or ""
+    return text if parsed.scheme == "https" and host.endswith(".gov") else None
+
+
+def reviewed(data, name):
+    if not data.get("reviewedBy") or not data.get("reviewedOn"):
+        raise ValueError("Review " + name + " and fill in reviewedBy and reviewedOn")
+
+
 def term_end(chamber, senate_class, congress):
     _, end = congress_years(congress)
     if chamber == "U.S. House":
@@ -108,21 +120,47 @@ def member(item, classes, congress):
 def president(path):
     """president.json is typed and checked by a person. Nothing is guessed."""
     data = json.loads(Path(path).read_text())
-    if not data.get("reviewedBy") or not data.get("reviewedOn"):
-        raise ValueError("Review president.json and fill in reviewedBy and reviewedOn")
+    reviewed(data, "president.json")
     source = https_url(data.get("source"), {"www.whitehouse.gov"})
     if not re.fullmatch(r"PRES-[0-9]{2}", data.get("id") or "") or not source:
         raise ValueError("president.json needs an id like PRES-47 and a whitehouse.gov source")
-    photo = https_url(data.get("photo"), {"www.whitehouse.gov"})
+    photo = gov_url(data.get("photo"))
     return dict(
         id=data["id"], name=data["name"], sortName=data["sortName"], chamber="President",
         state="United States", district=None, role="President", party=data["party"],
         since=data["since"], termEnds=data["termEnds"], photo=photo,
-        photoCredit=data.get("photoCredit") if photo else None, source=source,
+        photoCredit=data.get("photoCredit") if photo else None, source=source, rank=0,
     )
 
 
-def normalize(items, classes, congress, chief, captured):
+def cabinet(path):
+    """The Vice President and the 15 department heads, in order of succession.
+    cabinet.json is typed and checked by a person, like president.json."""
+    data = json.loads(Path(path).read_text())
+    reviewed(data, "cabinet.json")
+    rows = []
+    for item in data.get("members") or []:
+        source = gov_url(item.get("source"))
+        if not re.fullmatch(r"CAB-[A-Z]+", item.get("id") or "") or not source:
+            raise ValueError("Each cabinet member needs an id like CAB-STATE and a .gov source")
+        if not item.get("name") or not item.get("role") or not isinstance(item.get("rank"), int):
+            raise ValueError("Each cabinet member needs a name, a role and a whole-number rank")
+        photo = gov_url(item.get("photo"))
+        rows.append(dict(
+            id=item["id"], name=item["name"], sortName=item.get("sortName") or item["name"],
+            chamber="Cabinet", state="United States", district=None, role=item["role"],
+            party=item.get("party") or "", since=item.get("since"), termEnds=item.get("termEnds"),
+            photo=photo, photoCredit=(item.get("photoCredit") or "Credit not listed") if photo else None,
+            source=source, rank=item["rank"],
+        ))
+    ranks = [row["rank"] for row in rows]
+    ids = [row["id"] for row in rows]
+    if len(set(ranks)) != len(ranks) or len(set(ids)) != len(ids) or len(rows) > 25:
+        raise ValueError("cabinet.json has a repeated id or rank, or too many people")
+    return sorted(rows, key=lambda row: row["rank"])
+
+
+def normalize(items, classes, congress, chief, captured, executive=()):
     rows = {}
     for item in items:
         row = member(item, classes, congress)
@@ -134,8 +172,7 @@ def normalize(items, classes, congress, chief, captured):
     senate = sum(row["chamber"] == "U.S. Senate" for row in members)
     if not house or not senate or house > 441 or senate > 100:
         raise ValueError("Unexpected member counts: House " + str(house) + ", Senate " + str(senate))
-    if chief:
-        members.insert(0, chief)
+    members = ([chief] if chief else []) + list(executive) + members
     return dict(source="Congress.gov API v3 · member/congress/" + str(congress),
                 congress=congress, captured=captured, members=members)
 
@@ -168,15 +205,16 @@ def fetch_classes():
     return {m.findtext("bioguide_id"): m.findtext("class") for m in root.iter("member")}
 
 
-def build(congress, president_path="president.json"):
+def build(congress, president_path="president.json", cabinet_path="cabinet.json"):
     if not 100 <= congress <= 130:
         raise ValueError("Use a Congress number such as 119")
     key = os.environ["CONGRESS_API_KEY"]
     chief = president(president_path) if Path(president_path).exists() else None
+    executive = cabinet(cabinet_path) if Path(cabinet_path).exists() else []
     items, pages = fetch_members(congress, key)
     classes = fetch_classes()
     stamp = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-    roster = normalize(items, classes, congress, chief, stamp)
+    roster = normalize(items, classes, congress, chief, stamp, executive)
     raw = b"\n".join(pages)
     digest = hashlib.sha256(raw).hexdigest()
     archive = Path("snapshots")
@@ -207,4 +245,4 @@ if __name__ == "__main__":
         sys.exit("HTTP " + str(error.code) + ". Keep the saved roster.")
     except (OSError, URLError, KeyError, ValueError, IndexError, ET.ParseError) as error:
         sys.exit("Roster failed (" + type(error).__name__ + ": " + str(error)
-                 + "). Check the key, connection, Congress number and president.json.")
+                 + "). Check the key, connection, Congress number, president.json and cabinet.json.")

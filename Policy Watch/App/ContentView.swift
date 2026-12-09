@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// Phase 21: Home is now Dashboard, Bills has its own tab, and Profile opens from the
+/// avatar on Dashboard instead of a tab.
 struct ContentView: View {
     @StateObject private var feed = Feed()
     @StateObject private var library = Library()
@@ -9,11 +11,15 @@ struct ContentView: View {
             NavigationStack {
                 HomeScreen()
             }
-            .tabItem { Label("Home", systemImage: "house") }
+            .tabItem { Label("Dashboard", systemImage: "square.grid.2x2") }
             NavigationStack {
                 MoneyDirectory()
             }
             .tabItem { Label("Politicians", systemImage: "building.columns") }
+            NavigationStack {
+                BillsScreen()
+            }
+            .tabItem { Label("Bills", systemImage: "doc.text") }
             NavigationStack {
                 ExploreScreen()
             }
@@ -22,10 +28,6 @@ struct ContentView: View {
                 SavedScreen()
             }
             .tabItem { Label("Saved", systemImage: "bookmark") }
-            NavigationStack {
-                Preferences()
-            }
-            .tabItem { Label("Profile", systemImage: "person") }
         }
         .environmentObject(feed)
         .environmentObject(library)

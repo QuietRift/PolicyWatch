@@ -14,8 +14,21 @@ struct Policy: Identifiable, Codable, Hashable {
     var published: String? = nil
     var shortTitle: String? = nil
     var impact: Impact? = nil
+    /// Phase 19: filled for bills from Congress.gov. Other records leave them empty.
+    var billNumber: String? = nil
+    var sponsor: String? = nil
+    var introduced: String? = nil
+    var policyArea: String? = nil
+    /// Phase 20: set for state bills, such as "Michigan Legislature".
+    var legislature: String? = nil
 
     var isSample: Bool { source == nil }
+
+    /// A bill or resolution from Congress.gov, not a Federal Register document.
+    var isCongressBill: Bool { billNumber != nil && legislature == nil }
+
+    /// A bill from a state legislature, by way of Open States.
+    var isStateBill: Bool { legislature != nil }
 
     /// The name shown in lists. The full official title stays on Policy detail.
     var headline: String { shortTitle ?? title }

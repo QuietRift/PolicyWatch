@@ -84,7 +84,16 @@ struct PolicyDetail: View {
             Text(item.summary)
                 .font(.subheadline)
                 .foregroundStyle(LoFi.ink)
-            if !item.isSample {
+            if item.isCongressBill {
+                Text("From Congress.gov. Summaries are written by the Congressional Research Service.")
+                    .font(.caption)
+                    .foregroundStyle(LoFi.muted)
+            } else if item.isStateBill {
+                Text("The legislature's own summary, collected by Open States. When there is none, "
+                     + "the app says so.")
+                    .font(.caption)
+                    .foregroundStyle(LoFi.muted)
+            } else if !item.isSample {
                 Text("Publisher abstract.")
                     .font(.caption)
                     .foregroundStyle(LoFi.muted)
@@ -132,6 +141,12 @@ struct PolicyDetail: View {
                 Text("A committee motion is not a vote on the policy itself.")
                     .font(.caption)
                     .foregroundStyle(LoFi.muted)
+            } else if item.isStateBill {
+                Text("State roll-call votes aren't in the app yet.")
+                    .font(.subheadline)
+                    .foregroundStyle(LoFi.secondary)
+            } else if let number = item.billNumber {
+                billRollCalls(number)
             } else {
                 Text("Individual votes: unknown. The source has not supplied them.")
                     .font(.subheadline)
@@ -140,11 +155,69 @@ struct PolicyDetail: View {
         }
     }
 
+    /// Phase 19: the House and Senate roll calls on this bill, from the Phase 17 vote file.
+    @ViewBuilder private func billRollCalls(_ number: String) -> some View {
+        let calls = VoteBook.current?.rollCalls(label: number) ?? []
+        if calls.isEmpty {
+            Text("No roll-call votes on this bill in the app's vote file.")
+                .font(.subheadline)
+                .foregroundStyle(LoFi.secondary)
+        }
+        ForEach(calls) { call in
+            VStack(alignment: .leading, spacing: 3) {
+                Text(call.chamber + " · " + call.vote.question)
+                    .font(.subheadline)
+                    .foregroundStyle(LoFi.ink)
+                Text(call.vote.day + " · " + call.vote.result)
+                    .font(.caption)
+                    .foregroundStyle(LoFi.secondary)
+                if let url = call.source {
+                    Link("Official roll call ›", destination: url)
+                        .font(.caption)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .loFiCard()
+        }
+        if !calls.isEmpty {
+            Text("A vote on a motion or amendment is not always a vote on the bill itself. Open a "
+                 + "member's profile to see how they voted.")
+                .font(.caption)
+                .foregroundStyle(LoFi.muted)
+        }
+    }
+
     private var source: some View {
         VStack(alignment: .leading, spacing: 6) {
             LoFiHeader("Source")
             Group {
-                if let source = item.source {
+                if item.isCongressBill, let source = item.source {
+                    if let sponsor = item.sponsor {
+                        Text("Sponsor: " + sponsor)
+                    }
+                    if let introduced = item.introduced {
+                        Text("Introduced: " + introduced)
+                    }
+                    if let area = item.policyArea {
+                        Text("Policy area: " + area)
+                    }
+                    Link("Read the bill on Congress.gov ›", destination: source)
+                        .foregroundStyle(LoFi.ink)
+                    Text("Congress.gov, from the Library of Congress.")
+                } else if item.isStateBill, let source = item.source {
+                    if let sponsor = item.sponsor {
+                        Text("Sponsor: " + sponsor)
+                    }
+                    if let introduced = item.introduced {
+                        Text("Introduced: " + introduced)
+                    }
+                    Link(source.host() == "openstates.org" ? "Read the bill on Open States ›"
+                                                           : "Read the bill on the legislature's site ›",
+                         destination: source)
+                        .foregroundStyle(LoFi.ink)
+                    Text((item.legislature ?? "State legislature") + " records, collected by Open States.")
+                } else if let source = item.source {
                     if let agency = item.agency {
                         Text("Issuing agency: " + agency)
                     }

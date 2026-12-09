@@ -104,13 +104,20 @@ struct VoteDetail: View {
 
     var body: some View {
         List {
-            Section("Roll-call vote · demo data") {
+            Section(official.fromRoster ? "Roll-call vote" : "Roll-call vote · demo data") {
                 LabeledContent("Bill", value: vote.bill)
                 LabeledContent("Title", value: vote.title)
                 LabeledContent("Question", value: vote.question)
                 LabeledContent("Date", value: vote.day)
                 LabeledContent("Result", value: vote.result)
-                LabeledContent("Topic", value: vote.topic.rawValue)
+                if let topic = vote.topic {
+                    LabeledContent("Topic", value: topic.rawValue)
+                }
+                if official.fromRoster, let bill = BillBook.current?.policy(label: vote.bill) {
+                    NavigationLink("Bill details ›") {
+                        PolicyDetail(item: bill)
+                    }
+                }
                 HStack {
                     Text(official.name)
                     Spacer()
@@ -132,8 +139,12 @@ struct VoteDetail: View {
                 }
             }
             Section {
-                Text("Fictional fixture. No real roll call exists for this record.")
-                    .font(.footnote.bold())
+                if let source = vote.source {
+                    Link("Official roll call ›", destination: source)
+                } else {
+                    Text("Fictional fixture. No real roll call exists for this record.")
+                        .font(.footnote.bold())
+                }
                 ShareLink("Report an error",
                           item: ProfileMath.correctionNote(profile: official.id,
                                                            record: vote.id))

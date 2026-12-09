@@ -4,8 +4,15 @@ enum Chamber: String, CaseIterable, Codable {
     case house = "U.S. House"
     case senate = "U.S. Senate"
     case president = "President"
-    
-    var castsRollCallVotes: Bool { self != .president }
+    case cabinet = "Cabinet"
+    /// Phase 20: state legislators.
+    case stateSenate = "State Senate"
+    case stateHouse = "State House"
+
+    /// Only members of Congress cast the roll-call votes the app loads.
+    var castsRollCallVotes: Bool { self == .house || self == .senate }
+
+    var isState: Bool { self == .stateSenate || self == .stateHouse }
 }
 
 enum Topic: String, CaseIterable, Identifiable, Codable {
@@ -36,7 +43,10 @@ struct RollCallVote: Identifiable, Hashable {
     let question: String
     let choice: VoteChoice
     let result: String
-    let topic: Topic
+    /// Assigned by a reviewer. Real roll calls have none until someone assigns one.
+    let topic: Topic?
+    /// Phase 17: the official roll-call page. The fictional fixtures have none.
+    var source: URL? = nil
 }
 
 /// One profile. The fixtures below are fictional; real officials come from Roster.swift.
@@ -48,13 +58,16 @@ struct Official: Identifiable, Hashable {
     let since: String
     let upcoming: String
     let statements: [Statement]
-    let votes: [RollCallVote]
+    /// Phase 17: a var so a real profile can be given its roll-call votes when it opens.
+    var votes: [RollCallVote]
     /// Phase 15: filled from the real roster. The fictional fixtures leave them empty.
     var photo: URL? = nil
     var photoCredit: String? = nil
     var source: URL? = nil
     var sortName: String? = nil
     var fromRoster = false
+    /// Phase 16: order of succession for the President (0) and the Cabinet (1–16).
+    var rank: Int? = nil
 
     var id: String { money.id }
     var name: String { money.name }

@@ -3,4 +3,8 @@ snapshots/
 sample-*.json
 cities-*.json
 roster-*.json
+votes-*.json
+money-*.json
+bills-*.json
+state-*.json
 .env

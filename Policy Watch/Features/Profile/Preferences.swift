@@ -1,7 +1,8 @@
 import SwiftUI
 import UserNotifications
 
-/// The Profile tab, laid out like the Lo-Fi wireframe.
+/// Profile, laid out like the Lo-Fi wireframe. Phase 21: it opens from the avatar on
+/// Dashboard instead of having its own tab, so it shows a back button.
 /// Reminder settings and scheduling are unchanged from Phase 7.
 struct Preferences: View {
     @AppStorage("reminder.place") private var place = "All jurisdictions"
@@ -55,7 +56,7 @@ struct Preferences: View {
                 Text("Notifications")
             } footer: {
                 Text("Daily at 9 AM, or Mondays at 9 AM, local time. A reminder invites you to "
-                     + "review. It does not report that anything happened.")
+                    + "review. It does not report that anything happened.")
             }
             Section("Focus") {
                 LoFiChipPicker(options: ReminderPlan.focuses, selection: $focus) { $0 }
@@ -69,7 +70,7 @@ struct Preferences: View {
                 Text("Organization")
             } footer: {
                 Text("For organizations: assign watched policies to reviewers and export a "
-                     + "review brief.")
+                    + "review brief.")
             }
 #if DEBUG
             Section {
@@ -86,6 +87,8 @@ struct Preferences: View {
         .scrollContentBackground(.hidden)
         .background(LoFi.background)
         .navigationTitle("Profile")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
     }
 
     private func apply() async {

@@ -8,7 +8,7 @@ struct PolicyShelf: View {
     @State private var query = ""
 
     private var records: [Policy] {
-        let current = feed.items + Policy.samples
+        let current = feed.items + Policy.federal + Policy.state + Policy.samples
         let selected: [Policy]
         if shelf == .explore {
             selected = current
@@ -71,7 +71,7 @@ struct SavedScreen: View {
     @State private var tab = SavedTab.bills
 
     private var bills: [Policy] {
-        let current = feed.items + Policy.samples
+        let current = feed.items + Policy.federal + Policy.state + Policy.samples
         return library.items(on: .saved).map { stored in
             current.first { $0.id == stored.id } ?? stored
         }

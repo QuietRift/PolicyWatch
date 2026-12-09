@@ -11,7 +11,7 @@ struct ExploreScreen: View {
     @State private var topic: Topic?
 
     private var catalog: [Policy] {
-        LoFiMath.unique(feed.items + Policy.samples + Trending.demo.map(\.policy))
+        LoFiMath.unique(feed.items + Policy.federal + Policy.state + Policy.samples + Trending.demo.map(\.policy))
     }
 
     private var results: [Policy] {
@@ -60,7 +60,7 @@ struct ExploreScreen: View {
                     Button {
                         self.topic = nil
                     } label: {
-                        LoFiChip(title: topic.rawValue + " ✕", selected: true)
+                        LoFiChip(title: topic.rawValue + "  ✕", selected: true)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Clear topic " + topic.rawValue)
