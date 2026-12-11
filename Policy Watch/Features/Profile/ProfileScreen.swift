@@ -97,15 +97,16 @@ struct ProfileScreen: View {
                         .foregroundStyle(LoFi.secondary)
                 }
             }
-            if let credit = official.photoCredit {
+            if let credit = official.photoCredit, credit != "Credit not listed" {
                 Text("Photo: " + credit)
                     .font(.caption2)
                     .foregroundStyle(LoFi.muted)
             }
-            Text("Compiled by Policy Watch from public records. Not run by, or affiliated "
-                 + "with, this official." + (official.fromRoster ? "" : " Fictional demo profile."))
-                .font(.caption)
-                .foregroundStyle(LoFi.muted)
+            if !official.fromRoster {
+                Text("Fictional demo profile.")
+                    .font(.caption)
+                    .foregroundStyle(LoFi.muted)
+            }
             if let source = official.source {
                 Link(source.host() == "openstates.org" ? "Open States profile ›"
                                                         : "Official biography ›",
@@ -146,9 +147,6 @@ struct ProfileScreen: View {
             }
             .buttonStyle(.plain)
         }
-        Text("Policy Watch shows statements beside the record. It does not rate them.")
-            .font(.caption)
-            .foregroundStyle(LoFi.muted)
     }
 
     @ViewBuilder private var votesTab: some View {
@@ -201,11 +199,8 @@ struct ProfileScreen: View {
                          ? "No votes loaded for this demo profile."
                          : "No votes match this filter.")
             }
-            if official.fromRoster {
-                Text("Roll calls from the Clerk of the House and the U.S. Senate"
-                     + (VoteBook.current?.throughText.map { ", through " + $0 } ?? "")
-                     + ". Counts cover only votes taken while this person was a member. "
-                     + "Attendance checks aren't counted.")
+            if official.fromRoster, let through = VoteBook.current?.throughText {
+                Text("Through " + through)
                     .font(.caption)
                     .foregroundStyle(LoFi.muted)
             }
@@ -215,14 +210,11 @@ struct ProfileScreen: View {
     private var nonVoterNote: String {
         switch official.chamber {
         case .cabinet:
-            "Cabinet members don't cast roll-call votes in Congress. The Vice President "
-                + "votes only to break a Senate tie."
+            "Cabinet members don't vote in Congress."
         case .stateSenate, .stateHouse:
-            "State roll-call votes aren't in the app yet. They come from the legislature's "
-                + "journals in a later phase."
+            "State votes aren't in the app yet."
         default:
-            "Presidents don't cast roll-call votes. Bill signings and vetoes need "
-                + "their own source and come in a later phase."
+            "Presidents don't vote in Congress."
         }
     }
 
@@ -236,11 +228,9 @@ struct ProfileScreen: View {
 
     @ViewBuilder private var realMoney: some View {
         if official.chamber.isState {
-            LoFiNote("State campaigns report to the state, not the FEC. State campaign finance "
-                     + "comes in a later phase.")
+            LoFiNote("State campaign finance isn't in the app yet.")
         } else if !official.chamber.castsRollCallVotes {
-            LoFiNote("Campaign finance here covers members of Congress. Presidential campaigns "
-                     + "file under their own committees and come in a later phase.")
+            LoFiNote("Campaign finance covers members of Congress only.")
         } else if let totals, let cycle = MoneyBook.current?.file.cycle {
             HStack(spacing: 10) {
                 LoFiStat(label: "Raised", value: MoneyRules.dollars(totals.receipts))
@@ -265,10 +255,6 @@ struct ProfileScreen: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            Text("Shares of everything raised. Transfers, loans and refunds aren't shown, so "
-                 + "the parts may not add up to the total.")
-                .font(.caption)
-                .foregroundStyle(LoFi.muted)
             Text("Campaign committees · " + MoneyRules.coverage(totals, cycle: cycle))
                 .font(.caption)
                 .foregroundStyle(LoFi.secondary)
@@ -276,10 +262,6 @@ struct ProfileScreen: View {
                 Link("FEC filings ›", destination: source)
                     .font(.caption)
             }
-            Text("Money and votes appear on separate tracks. A donation near a vote, or from a "
-                 + "group with an interest in a bill, does not show influence.")
-                .font(.caption)
-                .foregroundStyle(LoFi.muted)
         } else {
             LoFiNote(MoneyBook.current == nil
                      ? "Campaign finance isn't in the app yet. Add the money file from Phase 18."
@@ -296,10 +278,6 @@ struct ProfileScreen: View {
         Text(rows.isEmpty ? "Coverage unavailable for this profile." : MoneyCandidate.fixturePeriod)
             .font(.caption)
             .foregroundStyle(LoFi.secondary)
-        Text("Money and votes appear on separate tracks. A nearby date or a shared "
-             + "topic does not show influence.")
-            .font(.caption)
-            .foregroundStyle(LoFi.muted)
     }
 
     @ViewBuilder private var timelineTab: some View {

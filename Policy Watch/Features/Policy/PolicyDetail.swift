@@ -84,20 +84,6 @@ struct PolicyDetail: View {
             Text(item.summary)
                 .font(.subheadline)
                 .foregroundStyle(LoFi.ink)
-            if item.isCongressBill {
-                Text("From Congress.gov. Summaries are written by the Congressional Research Service.")
-                    .font(.caption)
-                    .foregroundStyle(LoFi.muted)
-            } else if item.isStateBill {
-                Text("The legislature's own summary, collected by Open States. When there is none, "
-                     + "the app says so.")
-                    .font(.caption)
-                    .foregroundStyle(LoFi.muted)
-            } else if !item.isSample {
-                Text("Publisher abstract.")
-                    .font(.caption)
-                    .foregroundStyle(LoFi.muted)
-            }
         }
     }
 
@@ -138,9 +124,6 @@ struct PolicyDetail: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
-                Text("A committee motion is not a vote on the policy itself.")
-                    .font(.caption)
-                    .foregroundStyle(LoFi.muted)
             } else if item.isStateBill {
                 Text("State roll-call votes aren't in the app yet.")
                     .font(.subheadline)
@@ -148,7 +131,7 @@ struct PolicyDetail: View {
             } else if let number = item.billNumber {
                 billRollCalls(number)
             } else {
-                Text("Individual votes: unknown. The source has not supplied them.")
+                Text("Individual votes not available.")
                     .font(.subheadline)
                     .foregroundStyle(LoFi.secondary)
             }
@@ -159,7 +142,7 @@ struct PolicyDetail: View {
     @ViewBuilder private func billRollCalls(_ number: String) -> some View {
         let calls = VoteBook.current?.rollCalls(label: number) ?? []
         if calls.isEmpty {
-            Text("No roll-call votes on this bill in the app's vote file.")
+            Text("No roll-call votes on this bill.")
                 .font(.subheadline)
                 .foregroundStyle(LoFi.secondary)
         }
@@ -180,12 +163,6 @@ struct PolicyDetail: View {
             .padding(12)
             .loFiCard()
         }
-        if !calls.isEmpty {
-            Text("A vote on a motion or amendment is not always a vote on the bill itself. Open a "
-                 + "member's profile to see how they voted.")
-                .font(.caption)
-                .foregroundStyle(LoFi.muted)
-        }
     }
 
     private var source: some View {
@@ -203,9 +180,7 @@ struct PolicyDetail: View {
                         Text("Policy area: " + area)
                     }
                     Link("Read the bill on Congress.gov ›", destination: source)
-                        .foregroundStyle(LoFi.ink)
-                    Text("Congress.gov, from the Library of Congress.")
-                } else if item.isStateBill, let source = item.source {
+                        .foregroundStyle(LoFi.ink)                } else if item.isStateBill, let source = item.source {
                     if let sponsor = item.sponsor {
                         Text("Sponsor: " + sponsor)
                     }
@@ -215,17 +190,13 @@ struct PolicyDetail: View {
                     Link(source.host() == "openstates.org" ? "Read the bill on Open States ›"
                                                            : "Read the bill on the legislature's site ›",
                          destination: source)
-                        .foregroundStyle(LoFi.ink)
-                    Text((item.legislature ?? "State legislature") + " records, collected by Open States.")
-                } else if let source = item.source {
+                        .foregroundStyle(LoFi.ink)                } else if let source = item.source {
                     if let agency = item.agency {
                         Text("Issuing agency: " + agency)
                     }
                     Text("Published: " + (item.published ?? "Undated"))
                     Link("Read the published document ›", destination: source)
-                        .foregroundStyle(LoFi.ink)
-                    Text("Federal Register. The summary above is the publisher's abstract.")
-                } else {
+                        .foregroundStyle(LoFi.ink)                } else {
                     Text("Sample record · fictional. No government record exists for it.")
                 }
             }

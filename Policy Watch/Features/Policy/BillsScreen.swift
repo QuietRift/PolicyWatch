@@ -37,7 +37,7 @@ struct BillsScreen: View {
                         .padding(.top, 8)
                 }
                 LoFiSearchField(prompt: "Search by name, number or sponsor", text: $query)
-                LoFiTabs(options: BillLevel.allCases, selection: $level) { $0.rawValue }
+                LoFiTabs(options: Submission.billLevels, selection: $level) { $0.rawValue }
                 LoFiChipPicker(options: BillsMath.stages, selection: $stage) { option in
                     BillsMath.chipLabel(option, in: searched)
                 }
@@ -54,10 +54,6 @@ struct BillsScreen: View {
     private var listSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             LoFiHeader(BillsMath.countLabel(shown.count))
-            Text(BillsMath.sourceNote(level: level, isDemo: BillsMath.isDemo(bills),
-                                      legislature: bills.first?.legislature))
-                .font(.caption)
-                .foregroundStyle(LoFi.muted)
             if shown.isEmpty {
                 LoFiNote(bills.isEmpty ? "No bills at this level yet."
                                        : "No bills match. Try another word or stage.")

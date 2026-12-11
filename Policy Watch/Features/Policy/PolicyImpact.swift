@@ -58,16 +58,14 @@ struct ImpactSection: View {
                     Text("Cost to you: " + cost)
                 }
             } else {
-                Text("Not reviewed yet. Open the source to see who this affects "
-                     + "and whether it changes any taxes or fees.")
+                Text("Not reviewed yet.")
                     .foregroundStyle(Palette.slate)
             }
         } header: {
             Text("How this affects me")
         } footer: {
             if let impact = shown {
-                Text("Based on " + impact.basis
-                     + ". A plain-language reading of the record, not a rating.")
+                Text("Based on " + impact.basis)
             }
         }
     }

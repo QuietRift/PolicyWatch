@@ -182,12 +182,6 @@ struct RosterSourceScreen: View {
                      + "the credit that source gives. A missing photo shows initials.")
                     .font(.footnote)
                     .foregroundStyle(LoFi.ink)
-                LoFiHeader("Not loaded yet")
-                Text("Roll-call votes, campaign finance and reviewed statements are empty on "
-                     + "real profiles for now. Each one arrives in its own phase, from its "
-                     + "official source.")
-                    .font(.footnote)
-                    .foregroundStyle(LoFi.ink)
                 VStack(alignment: .leading, spacing: 8) {
                     Link("Congress.gov API", destination: URL(string: "https://api.congress.gov/")!)
                     Link("Senate contact list", destination: URL(

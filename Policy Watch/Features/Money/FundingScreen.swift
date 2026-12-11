@@ -35,7 +35,7 @@ struct FundingScreen: View {
                 VStack(alignment: .leading, spacing: 10) {
                     LoFiHeader("Where it comes from")
                     if shares.isEmpty {
-                        LoFiNote("Unavailable. A share appears only when every amount is disclosed.")
+                        LoFiNote("Unavailable.")
                     }
                     ForEach(shares) { share in
                         HStack(spacing: 12) {
@@ -74,8 +74,6 @@ struct FundingScreen: View {
                     Text("Filters, saved views and timeline ›")
                 }
                 .buttonStyle(LoFiSecondaryButtonStyle())
-                LoFiNote("Donations are public disclosures. They do not prove influence. "
-                         + "Sources and filing dates are shown on each item.")
             }
             .loFiScreen()
             .padding(.top, 8)

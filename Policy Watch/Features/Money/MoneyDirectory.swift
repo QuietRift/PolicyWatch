@@ -66,10 +66,12 @@ struct MoneyDirectory: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     footerLink("Profile sources ›") { RosterSourceScreen() }
-                    if !Official.roster.isEmpty {
-                        footerLink("Demo profiles ›") { DemoProfilesScreen() }
+                    if !Submission.judging {
+                        if !Official.roster.isEmpty {
+                            footerLink("Demo profiles ›") { DemoProfilesScreen() }
+                        }
+                        footerLink("Federal source sample ›") { FederalSample() }
                     }
-                    footerLink("Federal source sample ›") { FederalSample() }
                 }
                 .padding(.top, 10)
             }

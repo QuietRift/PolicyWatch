@@ -40,9 +40,6 @@ struct HomeScreen: View {
             PolicyDetail(item: bill.policy)
         }
         .refreshable { await feed.refresh() }
-        .task {
-            if feed.checked == nil { await feed.refresh() }
-        }
     }
 
     /// The greeting is the screen title. The avatar opens Profile.
@@ -107,7 +104,7 @@ struct HomeScreen: View {
     private var trendingSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             LoFiHeader(showsReal ? realHeading : "Most searched bills")
-            LoFiChipPicker(options: BillLevel.allCases, selection: $level) { $0.rawValue }
+            LoFiChipPicker(options: Submission.billLevels, selection: $level) { $0.rawValue }
             VStack(spacing: 0) {
                 if showsReal {
                     ForEach(realBills.prefix(5)) { item in
@@ -135,12 +132,6 @@ struct HomeScreen: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Opens the full bill list")
-            Text(showsReal
-                 ? "Real bills, newest action first. Search counts aren't collected, so this "
-                     + "isn't a popularity ranking."
-                 : "Demo ranking with fictional bills. Not real search data.")
-                .font(.caption)
-                .foregroundStyle(LoFi.muted)
         }
     }
 

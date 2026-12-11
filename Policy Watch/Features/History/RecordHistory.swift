@@ -30,10 +30,6 @@ struct RecordHistory: View {
                             Text("No members match that search.")
                         }
                     }
-                    Section {
-                        Text("A committee motion is not a vote on the policy itself.")
-                            .font(.footnote)
-                    }
                 }
             } else {
                 Section("Timeline") {
@@ -44,7 +40,7 @@ struct RecordHistory: View {
                     }
                 }
                 Section("Votes") {
-                    Text("Vote counts: Unknow. The source has not supplied individual votes.")
+                    Text("Individual votes not available.")
                 }
             }
         }

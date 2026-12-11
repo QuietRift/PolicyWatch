@@ -58,12 +58,14 @@ struct CityGovernmentScreen: View {
                     .font(.caption)
                     .foregroundStyle(LoFi.muted)
 #if DEBUG
-                NavigationLink {
-                    CityDirectoryScreen()
-                } label: {
-                    Text("All Michigan governments (test) ›")
-                        .font(.footnote)
-                        .foregroundStyle(LoFi.secondary)
+                if !Submission.judging {
+                    NavigationLink {
+                        CityDirectoryScreen()
+                    } label: {
+                        Text("All Michigan governments (test) ›")
+                            .font(.footnote)
+                            .foregroundStyle(LoFi.secondary)
+                    }
                 }
 #endif
             }
@@ -121,7 +123,6 @@ struct CityGovernmentScreen: View {
             }
             .buttonStyle(.plain)
         }
-        LoFiNote("Mayor and full council rosters come from city records in a later phase.")
     }
 
     @ViewBuilder private var ordinancesTab: some View {
@@ -149,8 +150,6 @@ struct CityGovernmentScreen: View {
             }
             .accessibilityElement(children: .combine)
         }
-        LoFiNote("Agendas usually live on a separate city system. Linking them comes in a "
-                 + "later phase.")
     }
 }
 

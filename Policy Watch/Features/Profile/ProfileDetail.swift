@@ -124,9 +124,6 @@ struct VoteDetail: View {
                     ChoiceBadge(choice: vote.choice)
                 }
                 .accessibilityElement(children: .combine)
-                Text("A vote on a motion or amendment is not always a vote on the bill "
-                     + "itself. Check the question.")
-                    .font(.footnote)
             }
             Section("Statements linked to this vote") {
                 if statements.isEmpty {

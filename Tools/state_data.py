@@ -138,6 +138,17 @@ def pages(path, key, params, raw, limit=None):
         page += 1
 
 
+def unique(rows):
+    """Each bill once, first copy kept. Open States pages shift while bills get new actions,
+    so one bill can come back on two pages."""
+    seen, kept = set(), []
+    for row in rows:
+        if row["id"] not in seen:
+            seen.add(row["id"])
+            kept.append(row)
+    return kept
+
+
 def build(jurisdiction, session=None):
     key = os.environ["OPEN_STATES_API_KEY"]
     raw = []
@@ -153,7 +164,7 @@ def build(jurisdiction, session=None):
     items = pages("bills", key, dict(jurisdiction=jurisdiction, session=session, classification="bill",
                                      sort="latest_action_desc", per_page=20,
                                      include=["abstracts", "sponsorships", "sources"]), raw, BILLS)
-    bills = [row for row in map(bill, items) if row["source"]]
+    bills = unique([row for row in map(bill, items) if row["source"]])
     if not legislators or not bills:
         raise ValueError("Nothing found: " + str(len(legislators)) + " legislators, "
                          + str(len(bills)) + " bills")

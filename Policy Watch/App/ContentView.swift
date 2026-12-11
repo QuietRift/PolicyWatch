@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Phase 21: Home is now Dashboard, Bills has its own tab, and Profile opens from the
-/// avatar on Dashboard instead of a tab.
+/// Phase 22: the feed starts from the bundled Federal Register snapshot, and a first launch
+/// follows a few real bills, so every tab works offline from the first second.
 struct ContentView: View {
-    @StateObject private var feed = Feed()
-    @StateObject private var library = Library()
+    @StateObject private var feed = Feed(bundled: Feed.bundledSnapshot())
+    @StateObject private var library = Library(starters: Library.starters)
 
     var body: some View {
         TabView {

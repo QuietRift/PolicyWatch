@@ -27,7 +27,7 @@ struct ExploreScreen: View {
         Array((feed.items.isEmpty ? Policy.samples : feed.items).prefix(3))
     }
 
-    private let levels: [BillLevel?] = [nil] + BillLevel.allCases.map { Optional($0) }
+    private let levels: [BillLevel?] = [nil] + Submission.billLevels.map { Optional($0) }
 
     private let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
 

@@ -511,13 +511,11 @@ struct ImpactCard: View {
                 if let cost = impact.costToYou {
                     bullet("Cost to you: " + cost)
                 }
-                Text("Based on " + impact.basis
-                     + ". A plain-language reading of the record, not a rating.")
+                Text("Based on " + impact.basis)
                     .font(.caption)
                     .foregroundStyle(LoFi.secondary)
             } else {
-                Text("Not reviewed yet. Open the source to see who this affects "
-                     + "and whether it changes any taxes or fees.")
+                Text("Not reviewed yet.")
                     .font(.subheadline)
                     .foregroundStyle(LoFi.secondary)
             }

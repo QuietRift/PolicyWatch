@@ -16,6 +16,15 @@ struct StateFile: Codable {
             && legislators.allSatisfy { $0.chamber.isState && !$0.name.isEmpty }
             && bills.allSatisfy { StateRules.link($0.source) != nil }
     }
+
+    /// Phase 22: the same file with each bill once (the first copy is kept). Open States can
+    /// return one bill on two pages, and one repeat used to hide the whole state.
+    var withoutRepeatedBills: StateFile {
+        var seen = Set<String>()
+        let unique = bills.filter { seen.insert($0.id).inserted }
+        return StateFile(source: source, jurisdiction: jurisdiction, session: session,
+                         captured: captured, legislators: legislators, bills: unique)
+    }
 }
 
 /// One state legislator, exactly as the state tool wrote them.
@@ -107,11 +116,14 @@ struct StateBook {
         return books.sorted { $0.file.jurisdiction < $1.file.jurisdiction }
     }
 
-    /// nil for a file that doesn't look like the tool's output.
+    /// nil for a file that doesn't look like the tool's output. Repeated bills are dropped
+    /// first, so they can't hide the legislators.
     static func decode(_ data: Data) -> StateBook? {
-        guard let file = try? JSONDecoder().decode(StateFile.self, from: data), file.isValid else {
+        guard let raw = try? JSONDecoder().decode(StateFile.self, from: data) else {
             return nil
         }
+        let file = raw.withoutRepeatedBills
+        guard file.isValid else { return nil }
         return StateBook(file: file)
     }
 

@@ -55,8 +55,7 @@ struct Preferences: View {
             } header: {
                 Text("Notifications")
             } footer: {
-                Text("Daily at 9 AM, or Mondays at 9 AM, local time. A reminder invites you to "
-                    + "review. It does not report that anything happened.")
+                Text("Daily at 9 AM or Mondays at 9 AM.")
             }
             Section("Focus") {
                 LoFiChipPicker(options: ReminderPlan.focuses, selection: $focus) { $0 }
@@ -68,19 +67,18 @@ struct Preferences: View {
                 }
             } header: {
                 Text("Organization")
-            } footer: {
-                Text("For organizations: assign watched policies to reviewers and export a "
-                    + "review brief.")
             }
 #if DEBUG
-            Section {
-                NavigationLink("City directory (test)") {
-                    CityDirectoryScreen()
+            if !Submission.judging {
+                Section {
+                    NavigationLink("City directory (test)") {
+                        CityDirectoryScreen()
+                    }
+                } header: {
+                    Text("Developer")
+                } footer: {
+                    Text("Debug builds only. Michigan local governments from the .gov registry.")
                 }
-            } header: {
-                Text("Developer")
-            } footer: {
-                Text("Debug builds only. Michigan local governments from the .gov registry.")
             }
 #endif
         }
